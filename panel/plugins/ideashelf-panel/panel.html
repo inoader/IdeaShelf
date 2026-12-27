@@ -1,0 +1,294 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>灵感架 · IdeaShelf</title>
+<style>
+:root{color-scheme:light;--paper:#fff;--ink:#222521;--gray:#68716c;--line:#e4e7e3;--soft:#f5f7f5;--green:#186750;--mint:#e5f4ea;--btn:#195d4b;--warn:#9d441e;--amber:#fff2d2;--lamp:#985a0b}
+:root[data-theme=dark]{color-scheme:dark;--paper:#202220;--ink:#f4f5f2;--gray:#b3bcb5;--line:#404640;--soft:#2c302d;--green:#8edcbf;--mint:#213d32;--btn:#266f57;--warn:#ffba8a;--amber:#453416;--lamp:#ffd079}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:14px/1.55 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif}main{padding:18px clamp(12px,4vw,24px) 20px;max-width:680px;margin:auto}button,textarea{font:inherit;color:inherit}button{background:none;border:0;border-radius:8px;padding:5px 8px;cursor:pointer;white-space:nowrap}button:enabled:hover{background:var(--soft);color:var(--ink)}button:disabled{opacity:.48;cursor:default}button:focus-visible{outline:2px solid var(--green)}[hidden]{display:none!important}header,.row,nav,.actions,.tools{display:flex;align-items:center;gap:7px;flex-wrap:wrap}.grow{flex:1}h1{font-size:19px;font-weight:650;letter-spacing:.01em;margin:0}.mark{display:grid;place-items:center;width:32px;height:32px;border-radius:10px;background:var(--amber);color:var(--lamp)}.mark svg{width:21px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round}.muted,time,#status,.hint{color:var(--gray);font-size:12px}#binding{margin:9px 0 16px;color:var(--gray);font-size:12px}#mute{font-size:12px;color:var(--green);background:var(--mint);border-radius:20px}#mute[aria-pressed=false]{color:var(--gray);background:var(--soft)}
+#editor{padding:12px;border:1px solid var(--line);border-radius:15px;box-shadow:0 2px 6px #00000006}#editor:focus-within{border-color:var(--green);box-shadow:0 0 0 2px var(--mint)}
+textarea{display:block;resize:vertical;min-height:78px;max-height:38vh;outline:none;width:100%;border:0;background:none;padding:0;line-height:1.62}textarea::placeholder{color:var(--gray)}#editor .row{margin-top:7px}.primary{color:white!important;background:var(--btn);font-weight:550;padding:6px 14px}.primary:enabled:hover{background:var(--btn);filter:brightness(1.12)}#status{min-height:18px;margin:7px 1px;overflow-wrap:anywhere}#status.bad{color:var(--warn)}nav{margin:14px 0 0;border-bottom:1px solid var(--line);gap:15px}nav button{color:var(--gray);font-size:13px;padding:8px 0;border-radius:0;border-bottom:2px solid transparent}nav button[aria-pressed=true]{color:var(--ink);font-weight:600;border-bottom-color:var(--green)}#reload{font-size:12px}article{padding:14px 0 12px;border-bottom:1px solid var(--line)}p{margin:0}.note{white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;line-height:1.65;margin-bottom:8px}.actions{font-size:12px;color:var(--gray);gap:3px}.actions button{padding:5px 6px}.actions .accent{color:var(--green);background:var(--mint)}.actions time{margin-right:auto}.tools{font-size:12px;color:var(--green)}.danger{color:var(--warn)}.empty{text-align:center;padding:34px 10px;color:var(--gray);font-size:13px}.empty strong{display:block;color:var(--ink);font-weight:550;font-size:14px;margin-bottom:5px}#recovery{padding:8px 0}.edit{background:var(--soft);border-radius:9px;padding:10px;margin-bottom:8px}.edit textarea{min-height:72px}#manual{border:1px solid var(--line);border-radius:9px;padding:9px}#notice{font-size:12px;color:var(--warn);margin-bottom:10px}
+</style>
+</head>
+<body>
+<main>
+<header><div class="mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 17c0-3-4-4-4-8a7 7 0 0 1 14 0c0 4-4 5-4 8zM10 20h4m-3 2h2M12 17v-6m-2-2 2 2 2-2"/></svg></div><h1 id="title">灵感架</h1><div class="grow"></div><button id="lang" class="muted" aria-label="Switch language / 切换语言">EN</button><button id="mute" hidden title="仅在 Codex 已信任本地 Stop 脚本时生效"></button></header>
+<p id="binding">正在连接当前会话…</p>
+<p id="notice" hidden></p>
+<section id="editor">
+<textarea id="draft" disabled rows="3" aria-label="新灵感" placeholder="先记下来，等主线聊完再看…" maxlength="12000"></textarea>
+<div class="row"><span id="hint" class="hint grow">⌘ ↵ 暂存 · 不会发送</span><button id="add" class="primary" disabled>暂存</button></div>
+</section>
+<p id="status" role="status" aria-live="polite"></p>
+<div id="recovery" class="tools" hidden><button id="retry">重试保存</button><button id="backup">复制未保存内容</button><button id="discard">重新载入</button></div>
+<textarea id="manual" hidden readonly aria-label="请手动复制"></textarea>
+<nav id="tabs" aria-label="灵感列表"><button id="pending" aria-pressed="true">待讨论 0</button><button id="done" aria-pressed="false">已完成 0</button><div class="grow"></div><button id="reload" disabled>刷新</button></nav>
+<div id="list"></div>
+</main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const host=window.parent, calls=new Map();
+let sequence=0, origin=null, caps={}, ready=false, scope=null, rev=0, mode, state, archived=false, generation=0, saved=0, saving=null, timer, blocked=false, editing=null, editText='', confirming=null;
+const post=msg=>host.postMessage({jsonrpc:'2.0',...msg},origin && origin!=='null'?origin:'*');
+function rpc(method,params,timeout=12000) {
+  const id=++sequence;
+  return new Promise((resolve,reject)=>{
+    const alarm=setTimeout(()=>{calls.delete(id);reject(Error('timeout'))},timeout);
+    calls.set(id,{resolve,reject,alarm});
+    post({method,params,id});
+  });
+}
+function tell(text,bad=false){$('status').textContent=text;$('status').classList.toggle('bad',bad)}
+function theme(ctx){document.documentElement.dataset.theme=ctx?.theme==='dark'?'dark':'light'}
+function payload(r){return r?._meta?.['ideashelf/panel']}
+function tool(name,args={}){return rpc('tools/call',{name,arguments:args}).then(r=>{const data=payload(r);if(!data||r.isError)throw Error('storage');return data})}
+const english = {
+  "灵感架": "IdeaShelf",
+  "正在连接当前会话…": "Connecting to this chat…",
+  "新灵感": "New idea",
+  "先记下来，等主线聊完再看…": "What would you like to come back to?",
+  "⌘ ↵ 暂存 · 不会发送": "⌘ ↵ Save without sending",
+  "暂存": "Save",
+  "重试保存": "Retry save",
+  "复制未保存内容": "Copy unsaved text",
+  "重新载入": "Reload",
+  "请手动复制": "Copy manually",
+  "灵感列表": "Ideas",
+  "刷新": "Refresh",
+  "仅在 Codex 已信任本地 Stop 脚本时生效": "Requires a trusted Stop hook in Codex",
+  "会话标识已变化。请重新打开面板。": "Chat changed. Reopen the panel.",
+  "当前会话 · 本机保存": "This chat · Saved locally",
+  "当前会话 · 匿名标识": "This chat · Anonymous session",
+  "当前面板 · 临时记录": "Temporary notes",
+  "客户端没有提供会话标识，内容仅保留在此面板内。关闭前请复制。": "No chat ID was provided. Copy your notes before closing this panel.",
+  "已从旧版复制本会话记录，两版后续分别保存。": "Imported from the Mac app. Each version now saves separately.",
+  "仅暂存在当前面板": "Temporary. Copy before closing.",
+  "正在保存…": "Saving…",
+  "其他窗口已更新。请先复制本页内容，再重新载入。": "Another window saved changes. Copy your text before reloading.",
+  "会话已改变，已阻止跨会话写入。请先复制内容。": "Chat changed. Save blocked. Copy your notes first.",
+  "已保存到本机": "Saved locally",
+  "保存失败，内容仍在本页。请重试或先复制。": "Save failed. Retry or copy the text before closing.",
+  "重新载入会丢弃尚未保存的修改。请先复制，再点一次「重新载入」。": "Reloading discards unsaved edits. Copy them first, then click Reload again.",
+  "未能读取当前会话。请重新载入。": "Could not open this chat. Try reloading.",
+  "已复制，随时可以粘贴": "Copied to clipboard",
+  "请按 ⌘C 手动复制。": "Press ⌘C to copy the selected text.",
+  "已请求放入输入框，请检查后手动发送。": "Check the draft in your composer before sending.",
+  "无法放入输入框，请用「复制」。": "Could not add to draft. Use Copy instead.",
+  "待讨论 ": "Pending ",
+  "已完成 ": "Done ",
+  "提醒已关": "Reminders off",
+  "回合提醒已开": "Reminders on",
+  "编辑灵感": "Edit idea",
+  "取消": "Cancel",
+  "保存修改": "Save changes",
+  "确认删除": "Confirm delete",
+  "放入输入框": "Add to draft",
+  "复制": "Copy",
+  "编辑": "Edit",
+  "请先保存或取消正在编辑的灵感。": "Save or cancel the current edit first.",
+  "恢复": "Restore",
+  "完成": "Done",
+  "删除": "Delete",
+  "还没有完成的灵感": "No completed ideas yet",
+  "还没有待讨论的灵感": "No pending ideas",
+  "标为完成的灵感可以随时恢复。": "You can restore completed ideas here.",
+  "先记在这里，主线任务照常进行。": "Save a thought here while Codex keeps working.",
+  "本会话不再提醒": "Reminders off for this chat",
+  "提醒需要在 Codex 中信任 Stop 脚本。": "Trust the Stop hook in Codex to enable reminders.",
+  "请在 Codex 的会话面板里打开灵感架。": "Open IdeaShelf from a Codex conversation panel.",
+  "本会话已满，请先删除不需要的灵感。": "Limit reached. Delete an idea to free up space."
+};
+let language = navigator.language?.toLowerCase().startsWith('zh')?'zh':'en';
+let languageChosen=false;
+function t(zh){return language==='en'?(english[zh]??zh):zh}
+function localize(){
+  document.documentElement.lang=language==='zh'?'zh-CN':'en';
+  document.title=t('灵感架');
+  $('lang').textContent=language==='zh'?'EN':'中文';
+  for(const [id,text] of Object.entries({title:'灵感架',hint:'⌘ ↵ 暂存 · 不会发送',add:'暂存',retry:'重试保存',backup:'复制未保存内容',discard:'重新载入',reload:'刷新'}))$(id).textContent=t(text);
+  $('mute').title=t('仅在 Codex 已信任本地 Stop 脚本时生效');
+  $('draft').placeholder=t('先记下来，等主线聊完再看…');
+  $('draft').setAttribute('aria-label',t('新灵感'));
+  $('manual').setAttribute('aria-label',t('请手动复制'));
+  $('tabs').setAttribute('aria-label',t('灵感列表'));
+  if(!ready){
+    $('binding').textContent=t('正在连接当前会话…');
+    $('pending').textContent=t('待讨论 ')+'0';$('done').textContent=t('已完成 ')+'0';return;
+  }
+  $('binding').textContent=mode==='thread'?t('当前会话 · 本机保存'):mode==='session'?t('当前会话 · 匿名标识'):t('当前面板 · 临时记录');
+  $('notice').hidden=mode!=='temporary';
+  $('notice').textContent=t('客户端没有提供会话标识，内容仅保留在此面板内。关闭前请复制。');
+}
+$('lang').onclick=()=>{
+  languageChosen=true;language=language==='zh'?'en':'zh';
+  localize();
+  if(ready){state.language=language;render();changed()}
+};
+localize();
+function setRecovery(on){$('recovery').hidden=!on;$('retry').hidden=blocked}
+function accept(data) {
+  if(!data?.state || (scope && data.scope!==scope))return fail(t('会话标识已变化。请重新打开面板。'),true);
+  state=data.state;scope=data.scope;rev=data.revision;mode=data.mode;
+  ready=true;blocked=false;saved=generation;
+  if(state.language&&!languageChosen)language=state.language;
+  localize();
+  $('draft').disabled=false;$('draft').value=state.draft;
+  $('mute').hidden=mode!=='thread';
+  $('reload').disabled=mode==='temporary';
+  setRecovery(false);
+  tell(data.imported?t('已从旧版复制本会话记录，两版后续分别保存。'):'');
+  render();updateAdd()
+}
+function fail(message,stop=false){
+  blocked=stop;tell(message,true);setRecovery(true);
+  $('backup').hidden=!state;$('retry').hidden=blocked||!state;
+}
+function updateAdd(){if(ready&&state.items.length>=500)tell(t('本会话已满，请先删除不需要的灵感。'),true);$('add').disabled=!ready||!$('draft').value.trim()||state.items.length>=500}
+function changed(delay=0) {
+  state.language=language;generation++;updateAdd();clearTimeout(timer);reloadConfirm=false;
+  if(mode==='temporary'){tell(t('仅暂存在当前面板'),true);return}
+  if(blocked)return;
+  tell(t('正在保存…'));
+  if(delay)timer=setTimeout(flush,delay);else flush()
+}
+async function flush() {
+  if(!ready||blocked||mode==='temporary'||generation===saved)return;
+  if(saving)return saving;
+  saving=(async()=>{
+    while(saved<generation&&!blocked){
+      const current=generation;
+      try {
+        const data=await tool('save_ideas',{scope,revision:rev,state});
+        if(data.error==='conflict')return fail(t('其他窗口已更新。请先复制本页内容，再重新载入。'),true);
+        if(data.error||data.scope!==scope||data.revision!==rev+1)return fail(t('会话已改变，已阻止跨会话写入。请先复制内容。'),true);
+        rev=data.revision;saved=current;setRecovery(false);tell(t('已保存到本机'));
+      } catch { fail(t('保存失败，内容仍在本页。请重试或先复制。'));return }
+    }
+  })().finally(()=>{saving=null});
+  return saving
+}
+let reloadConfirm=false,loading=false;
+async function reload(force=false){
+  if(loading||saving)return;
+  if((saved!==generation||editing)&&(!force||!reloadConfirm)){
+    fail(t('重新载入会丢弃尚未保存的修改。请先复制，再点一次「重新载入」。'),blocked);
+    reloadConfirm=true;return
+  }
+  reloadConfirm=false;loading=true;
+  const attempt=generation, before=editText, target=editing;
+  try {
+    const data=await tool('load_ideas');
+    if(attempt!==generation||before!==editText||target!==editing)return;
+    editing=null;confirming=null;accept(data)
+  } catch {fail(t('未能读取当前会话。请重新载入。'),blocked)}
+  finally {loading=false}
+}
+window.addEventListener('message',async e=>{
+  if(e.source!==host || (origin!==null&&e.origin!==origin))return;
+  const m=e.data;
+  if(!m||m.jsonrpc!=='2.0')return;
+  if(!m.method) {
+    const p=calls.get(m.id);if(!p)return;
+    if(origin===null)origin=e.origin;
+    clearTimeout(p.alarm);calls.delete(m.id);
+    if(m.error)p.reject(Error('rpc'));else p.resolve(m.result);
+    return
+  }
+  if(m.method==='ui/notifications/tool-result'&&!ready&&!loading){
+    const data=payload(m.params);
+    if(data?.state)accept(data);else await reload()
+  }else if(m.method==='ui/notifications/host-context-changed'&&m.params?.theme)theme(m.params);
+  else if(m.method==='ui/resource-teardown'){await flush();post({id:m.id,result:{}})}
+  else if(m.method==='ping')post({id:m.id,result:{}})
+});
+function button(label,action,css=''){
+  const b=document.createElement('button');b.textContent=label;b.className=css;b.onclick=action;return b
+}
+function el(tag,text,css=''){const n=document.createElement(tag);n.textContent=text;n.className=css;return n}
+async function copy(text) {
+  try {await navigator.clipboard.writeText(text);$('manual').hidden=true;tell(t('已复制，随时可以粘贴'))}
+  catch {const t=$('manual');t.hidden=false;t.value=text;t.focus();t.select();tell(t('请按 ⌘C 手动复制。'))}
+}
+function canDraft(){return !!(caps.experimental?.['openai/message'] && caps.message?.text)}
+async function toDraft(text,event) {
+  if(!canDraft())return;
+  const b=event.currentTarget;b.disabled=true;
+  try {
+    const r=await rpc('ui/message',{role:'user',content:[{type:'text',text}],_meta:{'openai/message':{target:'active',send:false}}});
+    if(r?.isError)throw Error();
+    tell(t('已请求放入输入框，请检查后手动发送。'))
+  }catch{tell(t('无法放入输入框，请用「复制」。'),true)}
+  finally{b.disabled=false}
+}
+function render(){
+  const list=$('list');list.replaceChildren();
+  const pending=state.items.filter(i=>!i.done).length;
+  $('pending').textContent=t('待讨论 ')+pending;$('done').textContent=t('已完成 ')+(state.items.length-pending);
+  $('pending').setAttribute('aria-pressed',!archived);$('done').setAttribute('aria-pressed',archived);
+  $('mute').textContent=state.muted?t('提醒已关'):t('回合提醒已开');$('mute').setAttribute('aria-pressed',!state.muted);
+  for(const n of state.items.filter(i=>i.done===archived)){
+    const card=el('article',''), row=el('div','','actions');
+    if(editing===n.id){
+      const form=el('div','','edit'), box=document.createElement('textarea');
+      box.value=editText;box.maxLength=12000;box.setAttribute('aria-label',t('编辑灵感'));box.oninput=()=>{editText=box.value};
+      form.append(box,button(t('取消'),()=>{editing=null;render()}),button(t('保存修改'),()=>{
+        if(!box.value.trim())return;
+        n.text=box.value.trim();editing=null;changed();render()
+      },'primary'));card.append(form);list.append(card);box.focus();continue
+    }
+    card.append(el('p',n.text,'note'));
+    row.append(el('time',new Intl.DateTimeFormat(language==='zh'?'zh-CN':'en-US',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false}).format(n.time)));
+    if(confirming===n.id){
+      row.append(button(t('取消'),()=>{confirming=null;render()}),button(t('确认删除'),()=>{
+        state.items=state.items.filter(x=>x.id!==n.id);confirming=null;changed();render()
+      },'danger'))
+    }else{
+      if(canDraft())row.append(button(t('放入输入框'),e=>toDraft(n.text,e),'accent'));
+      row.append(button(t('复制'),()=>copy(n.text)),button(t('编辑'),()=>{if(editing)return tell(t('请先保存或取消正在编辑的灵感。'));editing=n.id;editText=n.text;render()}),
+        button(n.done?t('恢复'):t('完成'),()=>{n.done=!n.done;changed();render()}),
+        button(t('删除'),()=>{confirming=n.id;render()},'danger'))
+    }
+    card.append(row);list.append(card)
+  }
+  if(!list.children.length){
+    const empty=el('div','','empty');empty.append(el('strong',archived?t('还没有完成的灵感'):t('还没有待讨论的灵感')),
+       el('p',archived?t('标为完成的灵感可以随时恢复。'):t('先记在这里，主线任务照常进行。')));list.append(empty)
+  }
+}
+function add(){
+  if($('add').disabled)return;
+  if(editing)return tell(t('请先保存或取消正在编辑的灵感。'));
+  const id=Array.from(crypto.getRandomValues(new Uint8Array(16)),v=>v.toString(16).padStart(2,'0')).join('');
+  state.items.unshift({text:state.draft.trim(),done:false,time:Date.now(),id});
+  state.draft='';$('draft').value='';archived=false;changed();render();$('draft').focus()
+}
+$('draft').oninput=e=>{state.draft=e.target.value;changed(240)};
+$('draft').onkeydown=e=>{if((e.metaKey||e.ctrlKey)&&e.key==='Enter'&&!e.isComposing){e.preventDefault();add()}};
+$('add').onclick=add;
+$('mute').onclick=()=>{state.muted=!state.muted;changed();render();tell(state.muted?t('本会话不再提醒'):t('提醒需要在 Codex 中信任 Stop 脚本。'))};
+for(const id of ['pending','done'])$(id).onclick=()=>{
+  if(!ready)return;
+  if(editing)return tell(t('请先保存或取消正在编辑的灵感。'));
+  archived=id==='done';confirming=null;render()
+};
+$('reload').onclick=()=>reload();
+$('retry').onclick=()=>flush();
+$('discard').onclick=()=>reload(true);
+$('backup').onclick=()=>copy([state.draft,editing?editText:'',...state.items.map(n=>n.text)].filter(Boolean).join('\n\n'));
+document.addEventListener('visibilitychange',()=>{if(document.hidden)flush()});
+window.addEventListener('pagehide',()=>flush());
+(async()=>{
+  try{
+    const r=await rpc('ui/initialize',{appInfo:{name:'IdeaShelf',version:'2.0.0'},appCapabilities:{availableDisplayModes:['fullscreen','inline']},protocolVersion:'2026-01-26'});
+    caps=r.hostCapabilities||{};theme(r.hostContext);
+    if(!languageChosen && r.hostContext?.locale)language=r.hostContext.locale.toLowerCase().startsWith('zh')?'zh':'en';
+    localize();
+    post({method:'ui/notifications/initialized',params:{}});
+    setTimeout(()=>{if(!ready&&!loading)reload()},1200)
+  }catch{tell(t('请在 Codex 的会话面板里打开灵感架。'),true)}
+})();
+</script>
+</body></html>

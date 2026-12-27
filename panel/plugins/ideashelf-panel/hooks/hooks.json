@@ -1,0 +1,4 @@
+{
+  "description":"Optional pending count after each turn · 仅提示当前会话的待讨论条数。",
+  "hooks":{"Stop":[{"hooks":[{"type":"command","command":"/usr/bin/python3 -I \"$PLUGIN_ROOT/server.py\" --stop","timeout":3}]}]}
+}

@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "ideashelf": {
+      "command": "/usr/bin/python3",
+      "args": ["-I", "./server.py"],
+      "cwd": "."
+    }
+  }
+}

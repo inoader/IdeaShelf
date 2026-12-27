@@ -2,48 +2,39 @@
 
 [English](README.md) · 简体中文
 
-给 Mac 上的本地 Codex 会话暂存想法。主任务运行时记一笔，等看过结果、追问完主线后再决定何时讨论。保存不会发消息，也不会占据下一轮。
+Codex 跑任务时，把稍后再聊的问题记在当前会话。主线继续跑，下一轮照常追问。暂存不会发消息，也不会加入任务队列。
 
-## 安装
+比如 Codex 正在跑回测，你想到「去掉表现最好的一年再测一次」，但想先查清某笔交易的异常。打开当前会话侧边面板里的 **灵感架 · IdeaShelf**，写下想法，点 **暂存** 或按 **⌘ 回车**。等主线聊完再回来，隔几轮都可以。
 
-需要 macOS 13 或更新版本、较新的 Xcode 命令行工具（Swift、系统 Python 3）和支持本地插件及 Hooks 的 ChatGPT 桌面版 Codex。已用 macOS arm64、Swift 6.3.1 和桌面版内置 Codex CLI 0.180.0-alpha.5.1 测试编译和隔离安装。网页聊天、云端 Work 任务、远程机器及不能复制本地会话链接的界面不在支持范围内。
+## 在 Mac 上安装
 
-1. 克隆仓库或下载并解压完整源代码，保留隐藏目录。打开 Install.command。若希望先检查脚本，可在终端进入解压后的 IdeaShelf 目录，阅读后运行 `/bin/zsh ./Install.command`。脚本在本机编译菜单栏程序、注册一个本地插件源、安装插件并打开程序。无需管理员权限，不自动设为登录项。
-2. 进入 ChatGPT 桌面版的 Settings → Hooks，检查 idea-shelf 的 Stop 命令及脚本后选择信任。已有会话可能需要重新打开才能加载插件。没有信任时仍可使用小窗，回合提醒不会生效。
-3. 启动后窗口和 Dock 图标会出现，菜单栏另有灯泡入口。重启电脑后可从 `~/Applications/IdeaShelf.app` 重新打开。
+需要支持[会话面板扩展](https://developers.openai.com/plugins/build/extensions)和本地插件的 Codex 桌面客户端，以及 3.9 或更新版本的 `/usr/bin/python3`。命令行能注册插件，打开面板还需要兼容的图形客户端。网页和云端会话可能没有这个入口。
 
-## 从 1.0.0 升级
-
-在项目目录运行 `/bin/zsh ./Upgrade.command`。旧程序会备份至 `~/Library/Application Support/IdeaShelf/Backups`，然后退出并替换。插件、信任设置和灵感文件保持原样。
+1. 完整解压并保留隐藏文件。检查脚本后，在项目根目录选一种方式安装。
+   - 全新安装或保留 1.x 共存，运行 `/bin/zsh ./Install.command`。
+   - 替换 1.0.0 或 1.1.0 独立应用，运行 `/bin/zsh ./panel/Replace-Mac.command`。需要 Swift 和「应用程序」中的 ChatGPT。脚本核对新版注册状态，备份旧应用和插件源，移除旧插件并将旧应用移到废纸篓。原记录保留。
+2. 打开本地 Codex 会话，在右侧面板新建标签页，选择 **灵感架 · IdeaShelf**。装好后如果没看到入口，重新打开会话或重启桌面客户端。新版没有独立的 Dock 图标。
+3. 如需在每轮结束时看到待讨论条数，在 **设置 → Hooks** 中核对 `ideashelf-panel` 的 **Stop** 命令和 Python 脚本后选择信任。之后可以按会话关闭提醒。暂存功能无需信任提醒脚本。
 
 ## 使用
 
-- 点击 Dock 里的 IdeaShelf、菜单栏灯泡，或按 **⌃⌥L** 打开窗口。首次启动直接在「收件箱」写。按 **⌘↩** 暂存，普通回车换行。
-- 先写后关联时，点已保存条目上的「关联会话」，按标题选择。也可先点「选择会话」再写。每个列表有独立的草稿。窗口不会猜测当前前台对话。
-- 找不到会话时可以继续用收件箱。支持本地链接的对话还可按 **⌘⌥L** 复制链接，再通过「… → 从剪贴板读取会话链接」导入。
-- 只有已关联且支持本地 Stop 钩子的对话才能在结束时提醒。不会自动发送任何消息。
+- 看到 **当前会话 · 本机保存** 时，面板已自动关联会话，无需输入 ID。草稿随输入保存，关闭前等到显示 **已保存到本机**。
+- 点 **EN / 中文** 切换语言。每个会话单独记住语言偏好，灵感原文保持不变。
+- 可以编辑、标记完成、恢复或删除灵感。想讨论时点 **复制**。客户端明确支持只写草稿时，面板也会显示 **放入输入框**。何时发送由你决定。
+- 如果另一个窗口先保存了修改，请先复制当前未保存的内容，再重新载入。旧窗口无法覆盖较新的版本。
 
-## 数据与权限
+## 数据和隐私
 
-记录按会话 ID 分文件保存在 `~/Library/Application Support/IdeaShelf/Threads/`，为明文 JSON。会话选择器只从本地 Codex 索引取标题、时间和 ID，内部索引格式可能变化。仅在点读取按钮时访问剪贴板，不持续监控，不需要辅助功能或录屏权限。仅支持本地 threads 链接，回到原会话时仅使用经过校验的 ID。复制会替换原剪贴板内容。
+插件用 SQLite 在本机明文保存数据，路径为 `~/Library/Application Support/IdeaShelf/Panel/notes.sqlite3`。会话标识来自客户端。插件不读取聊天正文，不请求外部服务。工具仅供面板调用，回合提醒只显示待讨论条数。
 
-本地 Codex 会把包含最后一条回答的 Stop 事件传给脚本。脚本只使用事件类型、会话 ID 和子任务标识，不保存回答，不打开会话记录，不向模型添加上下文。程序与钩子均不发起网络请求。复制的文字可能进入系统通用剪贴板或第三方剪贴板历史。不会自动合并不同设备、分支或账号里的记录。
+首次打开对应会话时，面板从同一灵感架目录下的 `Threads/` 复制有效的 1.x 记录和草稿。原文件保留，收件箱中未关联的灵感不会自动分配。替换前的备份位于 `Backups/`。
 
-## 检查、恢复和卸载
+**当前会话 · 匿名标识** 表示客户端只提供了可能变化的会话标识，无法匹配旧记录或触发提醒。**当前面板 · 临时记录** 表示没有可用标识，关闭前请先复制内容。
 
-- 运行 `/bin/zsh tests/run.sh` 可在临时 HOME 与 CODEX_HOME 中编译、安装、验证签名、测试会话隔离和 Stop 输出，不会打开小窗或提交模型请求。实际快捷键、深层链接跳转和提醒显示需在桌面版验证。
-- 若菜单栏无灯泡，先启动 `~/Applications/IdeaShelf.app`。若只缺提醒，检查插件是否已启用、Hooks 是否已信任、会话是否已静音，以及任务是否为本地 Codex。已有安装文件时安装器拒绝覆盖。部分安装可先按下方步骤清理安装组件，再重新运行安装器。
-- 退出灵感架。使用桌面版插件管理卸载 idea-shelf，或在终端运行以下两行（若命令行路径不同，使用支持 plugin 的 codex 替代）。未安装成功的组件可跳过。
+## 卸载与测试
 
-```sh
-/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex plugin remove idea-shelf@idea-shelf-local
-/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex plugin marketplace remove idea-shelf-local
-```
+用安装时的 Codex 命令行依次运行 `codex plugin remove ideashelf-panel@ideashelf-panels` 和 `codex plugin marketplace remove ideashelf-panels`。本地记录会保留。
 
-将 `~/Applications/IdeaShelf.app` 和 `~/Library/Application Support/IdeaShelf/Marketplace` 移到废纸篓。Threads 目录保留全部灵感，确认不再需要后才删除。
+运行 `/usr/bin/python3 panel/tests/storage.py` 和 `/usr/bin/python3 panel/tests/codex.py`，可在临时目录中测试存储和桌面端服务。界面测试需要 Node 和 jsdom 26，运行 `node panel/tests/ui.cjs`。
 
-[Codex 快捷键与深层链接](https://learn.chatgpt.com/docs/app/commands) · [Hooks](https://learn.chatgpt.com/docs/hooks) · [本地插件打包](https://developers.openai.com/plugins/build/plugins)
-
-## 许可证
-
-[MIT](LICENSE)
+[MIT 许可证](LICENSE)

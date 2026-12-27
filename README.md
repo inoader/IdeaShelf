@@ -1,61 +1,40 @@
-# IdeaShelf
+# IdeaShelf for Codex
 
 English · [简体中文](README.zh-CN.md)
 
-Save follow-up ideas for a specific Codex conversation without sending them or taking up the next turn.
+Save an idea in the chat where you will need it. Your current task keeps running and your next prompt stays free.
 
-Suppose Codex is running a benchmark. You want to compare mobile latency once the results come in, but you may need a few more turns to investigate an outlier first. Put the question in IdeaShelf. It stays attached to this conversation until you decide to use it.
+Suppose Codex is running benchmarks. You want to compare mobile latency later, once you have investigated an outlier. Open **灵感架 · IdeaShelf** in that chat’s side panel, type your question, and click **Save** or press **⌘ Return**. Come back after as many turns as you need. Saving never sends a message or queues a turn.
 
-IdeaShelf pairs a macOS app with a Dock icon and menu bar shortcut with an optional Codex end-of-turn reminder. The app works locally and currently has a Simplified Chinese interface.
+## Install on Mac
 
-## Try it
+Use a local Codex desktop client that supports [MCP Apps thread entrypoints](https://developers.openai.com/plugins/build/extensions), local plugins, and Python 3.9+ at `/usr/bin/python3`. The CLI can register the plugin, but the panel needs a compatible graphical client. Web and cloud sessions may lack this entrypoint.
 
-1. Click IdeaShelf in the Dock, use the menu bar lightbulb, or press **⌃⌥L**. Start writing in **收件箱** (Inbox). Press **⌘↩** to save. Return inserts a line break.
-2. Use **选择会话** (Choose chat) to search local conversations by title. To move a saved idea out of the inbox, click **关联会话** (Link chat). Drafts stay with their original lists. The app does not guess which chat has focus.
-3. For a missing local chat, copy its deep link in Codex with **⌘⌥L**, then use **… → 从剪贴板读取会话链接**. The global shortcut only opens the window.
-4. Only linked chats can receive end-of-turn reminders. Use **复制** (Copy) to copy a note. Sending it is always manual.
+1. Extract the complete folder, including hidden files. Review and run **one** installer from the project root.
+   - Fresh install or keep 1.x alongside the panel — `/bin/zsh ./Install.command`
+   - Replace the standalone 1.0.0 or 1.1.0 app — `/bin/zsh ./panel/Replace-Mac.command`. This requires Swift and ChatGPT in Applications. It checks the panel registration, backs up the old app and marketplace, removes the old plugin and moves the app to Trash. It preserves notes.
+2. Open a local chat. In its side panel, open a new tab and choose **灵感架 · IdeaShelf**. Reopen the chat or restart the desktop client if it was running during setup. The panel has no Dock icon.
+3. For an optional count after each turn, review the `ideashelf-panel` **Stop** command and its Python script in **Settings → Hooks** before trusting it. You can mute reminders per chat. The panel works without hook trust.
 
-## Upgrade from 1.0.0
+## Use the panel
 
-Run `/bin/zsh ./Upgrade.command` in the source directory. It compiles the new app, backs up the old app in `~/Library/Application Support/IdeaShelf/Backups`, asks the old version to quit, and replaces the app. The existing hook and notes stay in place.
+- Look for **This chat · Saved locally**. Codex supplies the chat ID. No copying or typing IDs. The draft saves as you type. Wait for **Saved locally** before closing.
+- Switch with **EN / 中文**. Each chat remembers your preference. The text of your ideas stays as written.
+- Edit, complete, restore or delete ideas. Use **Copy** when ready. **Add to draft** appears only when the host advertises support for inserting unsent text. You decide when to send.
+- If another window saved a change, copy unsaved text before reloading. A stale window cannot overwrite a newer revision.
 
-## Install on macOS
+## Storage and privacy
 
-Requires macOS 13+, recent Xcode Command Line Tools with Swift and Python 3, and a desktop Codex client with local plugin and hook support. The app uses local thread deep links. Web chats, remote hosts, and cloud-only sessions are outside the tested scope.
+The local plugin stores plain text in SQLite under `~/Library/Application Support/IdeaShelf/Panel/notes.sqlite3`. It uses host metadata to identify a chat and does not read chat history or call an external service. Only the panel can invoke its tools. The optional reminder shows the pending count without note text.
 
-Clone this repository or unzip the complete source archive. Keep the hidden directories. Review [the installer](Install.command) and [the hook](plugins/idea-shelf/hooks/remind.py), then run this in the project directory.
+When a matching chat first opens, the panel copies valid 1.x notes and its draft from `Threads/`. It preserves the originals and leaves unassigned inbox notes alone. Backups from replacement live under `Backups/` in the same IdeaShelf directory.
 
-```sh
-/bin/zsh ./Install.command
-```
+**Anonymous session** uses a host session key that may change. It cannot match legacy records or trigger reminders. **Temporary notes** means the host supplied no usable identifier. Copy the text before closing.
 
-The installer compiles and ad hoc signs the menu bar app locally, installs it in `~/Applications`, registers a local plugin marketplace, and installs the plugin. It does not configure a login item. After reboot, open `~/Applications/IdeaShelf.app`.
+## Remove or test
 
-For reminders, review and trust the IdeaShelf Stop hook in **Settings → Hooks**. Reopen the chat if needed. The panel works without hook approval. A Stop event marks a turn boundary and may occur before a longer goal finishes. How the reminder appears depends on the client.
+Run `codex plugin remove ideashelf-panel@ideashelf-panels` then `codex plugin marketplace remove ideashelf-panels` using the same Codex CLI. This leaves your data in place.
 
-## Privacy
+Run `/usr/bin/python3 panel/tests/storage.py` and `/usr/bin/python3 panel/tests/codex.py` for isolated storage and desktop app-server tests. The UI test uses Node and jsdom 26. Run `node panel/tests/ui.cjs` with jsdom available.
 
-- Notes, labels, and drafts are plain-text JSON files under `~/Library/Application Support/IdeaShelf/Threads/`. The app and hook make no network requests.
-- The conversation picker reads IDs, titles and timestamps from the local Codex thread index. These internal formats may change. The panel reads the clipboard only when you request link import. Check the thread before saving if your clipboard still contains an older link. Copying a note replaces your clipboard contents.
-- Codex provides a Stop event that can contain its last response. The hook ignores response text and never opens the transcript. It reads the matching local notes file and returns a count as a UI message. It does not submit prompts or ask Codex to continue.
-
-## Tests and limitations
-
-Run `/bin/zsh tests/run.sh` to compile and install in a temporary home, verify the app signature, and check thread isolation, drafts, muting, and hook output. This does not send a prompt or open the panel. Tested on Apple silicon with Swift 6.3.1 and bundled Codex CLI 0.180.0-alpha.5.1. Desktop interaction and live reminder rendering still need manual verification.
-
-## Uninstall
-
-Quit the menu bar app. Remove the plugin and marketplace using the desktop UI or these commands.
-
-```sh
-/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex plugin remove idea-shelf@idea-shelf-local
-/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex plugin marketplace remove idea-shelf-local
-```
-
-Move `~/Applications/IdeaShelf.app` and `~/Library/Application Support/IdeaShelf/Marketplace` to Trash. Keep the sibling `Threads` directory to preserve notes. The installer refuses to overwrite an existing installation, so remove any partial installation before retrying.
-
-[Desktop commands](https://learn.chatgpt.com/docs/app/commands) · [Hooks](https://learn.chatgpt.com/docs/hooks) · [Plugin packaging](https://developers.openai.com/plugins/build/plugins)
-
-## License
-
-[MIT](LICENSE)
+[MIT license](LICENSE)
