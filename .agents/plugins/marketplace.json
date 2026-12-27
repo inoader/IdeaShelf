@@ -1,0 +1,10 @@
+{
+  "name": "idea-shelf-local",
+  "interface": {"displayName": "IdeaShelf 本地插件"},
+  "plugins": [{
+    "name":"idea-shelf",
+    "source":{"source":"local","path":"./plugins/idea-shelf"},
+    "policy":{"installation":"AVAILABLE","authentication":"ON_INSTALL"},
+    "category":"Productivity"
+  }]
+}

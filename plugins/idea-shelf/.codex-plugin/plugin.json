@@ -1,0 +1,7 @@
+{
+  "name":"idea-shelf",
+  "version":"1.0.0",
+  "description":"在本地 Codex 会话本轮结束时提示仍待讨论的灵感数量，不发送消息。",
+  "hooks":"./hooks/hooks.json",
+  "interface":{"displayName":"灵感架 · IdeaShelf","shortDescription":"按会话暂存灵感，手动选择讨论时机"}
+}

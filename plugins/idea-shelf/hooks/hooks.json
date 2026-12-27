@@ -1,0 +1,4 @@
+{
+  "description":"本轮结束时仅提示该会话的未完成灵感数量。",
+  "hooks":{"Stop":[{"hooks":[{"type":"command","command":"/usr/bin/python3 -I \"$PLUGIN_ROOT/hooks/remind.py\"","timeout":3}]}]}
+}

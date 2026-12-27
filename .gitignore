@@ -1,0 +1,9 @@
+.DS_Store
+*.app/
+.build/
+DerivedData/
+__pycache__/
+*.pyc
+*.zip
+.env
+.env.*
