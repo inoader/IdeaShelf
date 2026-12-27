@@ -6,16 +6,18 @@ Save follow-up ideas for a specific Codex conversation without sending them or t
 
 Suppose Codex is running a benchmark. You want to compare mobile latency once the results come in, but you may need a few more turns to investigate an outlier first. Put the question in IdeaShelf. It stays attached to this conversation until you decide to use it.
 
-IdeaShelf pairs a macOS menu bar app with an optional Codex end-of-turn reminder. The app works locally and currently has a Simplified Chinese interface.
+IdeaShelf pairs a macOS app with a Dock icon and menu bar shortcut with an optional Codex end-of-turn reminder. The app works locally and currently has a Simplified Chinese interface.
 
 ## Try it
 
-1. In a local Codex conversation, press **⌘⌥L** to copy its deep link.
-2. Press **⌃⌥L** to open IdeaShelf. Check the thread ID suffix, type your idea, and press **⌘↩** to save. Return inserts a line break. Esc hides the panel.
-3. Keep working in Codex. The Stop hook can show the number of pending ideas at the end of a turn. Toggle reminders for each conversation separately.
-4. Click the menu bar lightbulb to revisit a saved conversation. Click **复制** (Copy) and **回到原会话** (Go to chat), then paste and send when ready. Mark items complete, restore them, or delete them.
+1. Click IdeaShelf in the Dock, use the menu bar lightbulb, or press **⌃⌥L**. Start writing in **收件箱** (Inbox). Press **⌘↩** to save. Return inserts a line break.
+2. Use **选择会话** (Choose chat) to search local conversations by title. To move a saved idea out of the inbox, click **关联会话** (Link chat). Drafts stay with their original lists. The app does not guess which chat has focus.
+3. For a missing local chat, copy its deep link in Codex with **⌘⌥L**, then use **… → 从剪贴板读取会话链接**. The global shortcut only opens the window.
+4. Only linked chats can receive end-of-turn reminders. Use **复制** (Copy) to copy a note. Sending it is always manual.
 
-The lightbulb count includes muted chats. Drafts are saved locally and excluded from the count. If the global shortcut is taken, click the lightbulb and choose **读取已复制的会话链接** (Read copied chat link).
+## Upgrade from 1.0.0
+
+Run `/bin/zsh ./Upgrade.command` in the source directory. It compiles the new app, backs up the old app in `~/Library/Application Support/IdeaShelf/Backups`, asks the old version to quit, and replaces the app. The existing hook and notes stay in place.
 
 ## Install on macOS
 
@@ -34,7 +36,7 @@ For reminders, review and trust the IdeaShelf Stop hook in **Settings → Hooks*
 ## Privacy
 
 - Notes, labels, and drafts are plain-text JSON files under `~/Library/Application Support/IdeaShelf/Threads/`. The app and hook make no network requests.
-- The panel reads the clipboard only on the capture shortcut or an explicit click. Check the thread before saving if your clipboard still contains an older link. Copying a note replaces your clipboard contents.
+- The conversation picker reads IDs, titles and timestamps from the local Codex thread index. These internal formats may change. The panel reads the clipboard only when you request link import. Check the thread before saving if your clipboard still contains an older link. Copying a note replaces your clipboard contents.
 - Codex provides a Stop event that can contain its last response. The hook ignores response text and never opens the transcript. It reads the matching local notes file and returns a count as a UI message. It does not submit prompts or ask Codex to continue.
 
 ## Tests and limitations

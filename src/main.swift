@@ -2,206 +2,222 @@ import SwiftUI
 import AppKit
 import Carbon.HIToolbox
 
-final class Shelf: ObservableObject {
-    let storage = Storage()
-    @Published var all: [Book] = []
-    @Published var current: Book?
-    @Published var info = ""
-    @Published var problem = ""
-    @Published var focus = 0
-    var locked = false
-    var counter: (Int)->Void = { _ in }
-    init() {
-        do { all = try storage.read() }
-        catch { locked = true; problem = "读取失败，已暂停写入。请检查数据目录。 " + error.localizedDescription }
+struct PickerPanel: View {
+    @ObservedObject var model:Shelf
+    let moving: Note?
+    let dismiss: ()->Void
+    @State private var query = ""
+    @FocusState var search:Bool
+    func choose(_ key:String) {
+        dismiss()
+        if let moving { model.move(moving,to:key) } else { model.select(key) }
     }
-    func update(_ body: (inout Book)->Void) {
-        guard var b = current, !locked else { return }
-        body(&b)
-        b.updated = Date()
-        current = b
-        do {
-            try storage.save(b)
-            all.removeAll { $0.id == b.id }
-            all.insert(b,at:0)
-            counter(all.reduce(0) { $0 + $1.count })
-            problem = ""
-            info = ""
-        } catch { problem = "未保存，请先复制内容。 " + error.localizedDescription }
-    }
-    func select(_ id: String?) {
-        guard problem.isEmpty else { return }
-        info = ""
-        current = id.map { key in all.first { $0.id == key } ?? Book(id:key) }
-        focus += 1
-    }
-    func capture() {
-        guard let s = NSPasteboard.general.string(forType:.string), let id = Book.parse(s) else {
-            select(nil)
-            info = "没有识别到本地会话链接。请在 Codex 按 ⌘⌥L 后重试。"
-            return
-        }
-        select(id)
-    }
-    func add() {
-        guard let text = current?.draft.trimmingCharacters(in:.whitespacesAndNewlines), !text.isEmpty else { return }
-        update { $0.items.insert(Note(text:text),at:0); $0.draft = "" }
-        if problem.isEmpty { info = "已暂存 · 没有向 Codex 发送消息" }
-        focus += 1
-    }
-    func copy(_ note: Note) {
-        NSPasteboard.general.clearContents()
-        info = NSPasteboard.general.setString(note.text, forType:.string) ? "已复制，回到原会话后自行粘贴" : "复制失败"
+    var body:some View {
+        VStack(alignment:.leading,spacing:12) {
+            HStack {
+                Text(moving == nil ? "选择会话" : "将这条灵感移至").font(.headline)
+                Spacer()
+                Button("取消",action:dismiss).keyboardShortcut(.cancelAction)
+            }
+            TextField("按标题搜索",text:$query).textFieldStyle(.roundedBorder).focused($search)
+            if moving == nil || !model.current.isInbox {
+                Button {choose(Book.inbox)} label:{Label("收件箱",systemImage:"tray")}
+            }
+            Divider()
+            let choices = model.choices.filter { b in
+                (moving == nil || b.id != model.current.id) && (query.isEmpty || b.title.localizedCaseInsensitiveContains(query))
+            }
+            if choices.isEmpty {Text("没有匹配的本地会话。可先存收件箱。").foregroundStyle(.secondary)}
+            ScrollView {
+                LazyVStack(spacing:8) {
+                    ForEach(choices) { b in
+                        Button {choose(b.id)} label: {
+                            VStack(alignment:.leading,spacing:4) {
+                                Text(b.title).lineLimit(2).multilineTextAlignment(.leading)
+                                HStack {
+                                    if b.updated != .distantPast {
+                                        Text(b.updated.formatted(.dateTime.year().month().day().hour().minute()))
+                                    }
+                                    if !b.draft.isEmpty { Text("有草稿") }
+                                    if b.count > 0 {Text("\(b.count) 待讨论")}
+                                }.font(.caption).foregroundStyle(.secondary)
+                            }.frame(maxWidth:.infinity,alignment:.leading).padding(6).contentShape(Rectangle())
+                        }.buttonStyle(.plain)
+                        Divider()
+                    }
+                }
+            }
+        }.padding(18).frame(width:392,height:450).onAppear{search = true}
     }
 }
 struct Panel: View {
-    @ObservedObject var model: Shelf
+    @ObservedObject var model:Shelf
     @FocusState var typing: Bool
     @State var archive = false
     @State var deleting: UUID?
+    @State var picking = false
+    @State var moving: Note?
     let close: ()->Void
-    func field(_ key: WritableKeyPath<Book,String>) -> Binding<String> {
-        Binding(get:{model.current?[keyPath:key] ?? ""},set:{ val in model.update { $0[keyPath:key] = val } })
+    func pick(_ n:Note?=nil) {
+        model.refresh()
+        moving = n
+        picking = true
     }
     var body: some View {
-        VStack(alignment:.leading,spacing:14) {
+        let book = model.current
+        VStack(alignment:.leading,spacing:13) {
             HStack {
                 Image(systemName:"lightbulb.fill").foregroundStyle(.orange)
                 Text("灵感架").font(.title2.bold())
                 Spacer()
-                if model.current != nil {
-                    Button("全部会话") { model.select(nil) }
-                }
+                Button("选择会话") { pick() }
                 Menu {
-                    Button("从剪贴板读取会话链接") { model.capture() }
-                    Button("打开数据目录") { NSWorkspace.shared.open(model.storage.root) }
+                    Button("收件箱") {model.select(Book.inbox)}
+                    Button("从剪贴板读取会话链接") {model.capture()}
+                    Button("打开数据目录") {NSWorkspace.shared.open(model.storage.root)}
                     Divider()
-                    Button("退出灵感架") { NSApp.terminate(nil) }
-                } label: { Image(systemName:"ellipsis.circle") }.menuStyle(.borderlessButton).fixedSize()
-                Button(action:close) { Image(systemName:"xmark") }.buttonStyle(.plain).keyboardShortcut(.cancelAction)
+                    Button("退出灵感架") {NSApp.terminate(nil)}
+                } label:{Image(systemName:"ellipsis.circle")}.menuStyle(.borderlessButton).fixedSize()
             }
-            if let book = model.current {
+            if book.isInbox {
+                Label("收件箱",systemImage:"tray").font(.headline)
+                Text("直接记下灵感，稍后点「关联会话」按标题归档。").font(.callout).foregroundStyle(.secondary)
+            } else {
                 HStack {
-                    TextField("给会话起个名字（可选）", text:field(\.name)).textFieldStyle(.plain).font(.headline)
-                    Text(String(book.id.suffix(8))).font(.caption.monospaced()).foregroundStyle(.secondary).help(book.id)
+                    TextField("会话名称",text:Binding(get:{model.current.name},set:{ val in model.update{$0.name=val} })).font(.headline).textFieldStyle(.plain)
                     Button("回到原会话") {
                         if NSWorkspace.shared.open(book.link) { close() }
-                        else { model.info = "未能打开 Codex，请手动切回原会话。" }
-                    }
-                }
-                ZStack(alignment:.topLeading) {
-                    if book.draft.isEmpty { Text("先记下来，等主线聊完再看…").foregroundStyle(.secondary).padding(.leading,5) }
-                    TextEditor(text:field(\.draft)).scrollContentBackground(.hidden).focused($typing)
-                }.font(.body).padding(10).frame(height:86).background(.background,in:RoundedRectangle(cornerRadius:10))
-                HStack {
-                    Toggle("每轮结束提醒", isOn:Binding(get:{book.muted == false},set:{ v in model.update { $0.muted = !v } })).toggleStyle(.switch).controlSize(.small)
-                        .help("需要已启用的 Codex Stop 钩子。仅显示待讨论条数。")
-                    Spacer()
-                    Button("暂存  ⌘↩") { model.add() }.keyboardShortcut(.return, modifiers:.command).buttonStyle(.borderedProminent)
-                        .disabled(book.draft.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
-                }
-                Picker("",selection:$archive) {
-                    Text("待讨论  \(book.count)").tag(false)
-                    Text("已完成  \(book.items.count-book.count)").tag(true)
-                }.labelsHidden().pickerStyle(.segmented)
-                ScrollView {
-                    LazyVStack(alignment:.leading,spacing:10) {
-                        if !book.items.contains(where:{$0.done == archive}) {
-                            Text(archive ? "还没有已完成的灵感" : "没有待讨论的灵感").foregroundStyle(.secondary).padding(.top,15)
-                        }
-                        ForEach(book.items.filter { $0.done == archive }) { note in
-                            VStack(alignment:.leading,spacing:8) {
-                                Text(note.text).textSelection(.enabled).fixedSize(horizontal:false,vertical:true)
-                                HStack {
-                                    Text(note.date.formatted(.dateTime.month().day().hour().minute())).font(.caption).foregroundStyle(.secondary)
-                                    Spacer()
-                                    Button("复制") { model.copy(note) }
-                                    Button(archive ? "恢复" : "完成") {
-                                        model.update { b in
-                                            if let i = b.items.firstIndex(where:{$0.id == note.id}) { b.items[i].done.toggle() }
-                                        }
-                                    }
-                                    Button { deleting = note.id } label: { Image(systemName:"trash") }.help("删除")
-                                }.controlSize(.small)
-                            }.padding(12).frame(maxWidth:.infinity,alignment:.leading)
-                             .background(.quaternary.opacity(0.55),in:RoundedRectangle(cornerRadius:10))
-                        }
-                    }
-                }
-            } else {
-                Text("在 Codex 里按 ⌘⌥L 复制会话链接，再按 ⌃⌥L 记下灵感。").fixedSize(horizontal:false,vertical:true)
-                Button("读取已复制的会话链接") { model.capture() }.buttonStyle(.borderedProminent)
-                Divider()
-                Text("最近会话").font(.headline)
-                ScrollView {
-                    LazyVStack(spacing:12) {
-                        if model.all.isEmpty { Text("记录第一条灵感后，会话会出现在这里。").foregroundStyle(.secondary) }
-                        ForEach(model.all) { b in
-                            Button { model.select(b.id) } label: {
-                                VStack(alignment:.leading, spacing:5) {
-                                    HStack { Text(b.title).lineLimit(1).bold(); Spacer(); Text("\(b.count) 待讨论").foregroundStyle(.secondary) }
-                                    Text(!b.draft.isEmpty ? "草稿 · " + b.draft : b.items.first(where:{!$0.done})?.text ?? "全部完成")
-                                        .lineLimit(1).foregroundStyle(.secondary)
-                                }.contentShape(Rectangle())
-                            }.buttonStyle(.plain)
-                            Divider()
-                        }
+                        else {model.info = "请手动切回原会话。"}
                     }
                 }
             }
-            Spacer(minLength:0)
+            ZStack(alignment:.topLeading) {
+                if book.draft.isEmpty { Text("先记下来，等主线聊完再看…").foregroundStyle(.secondary).padding(.leading,5) }
+                TextEditor(text:Binding(get:{model.current.draft},set:{val in model.update{$0.draft=val}}))
+                    .scrollContentBackground(.hidden).focused($typing)
+            }.font(.body).padding(10).frame(height:96).background(.background,in:RoundedRectangle(cornerRadius:10))
+            HStack {
+                if !book.isInbox {
+                    Toggle("每轮结束提醒", isOn:Binding(get:{!book.muted},set:{ v in model.update { $0.muted = !v } })).toggleStyle(.switch).controlSize(.small)
+                } else { Text("草稿自动保存").font(.caption).foregroundStyle(.secondary) }
+                Spacer()
+                Button("暂存  ⌘↩") { archive = false; model.add() }.keyboardShortcut(.return, modifiers:.command).buttonStyle(.borderedProminent)
+                    .disabled(book.draft.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty || model.locked)
+            }
+            Picker("",selection:$archive) {
+                Text("待讨论  \(book.count)").tag(false)
+                Text("已完成  \(book.items.count-book.count)").tag(true)
+            }.labelsHidden().pickerStyle(.segmented)
+            ScrollView {
+                LazyVStack(alignment:.leading,spacing:10) {
+                    if !book.items.contains(where:{$0.done == archive}) {
+                        Text(archive ? "还没有已完成的灵感" : "没有待讨论的灵感").foregroundStyle(.secondary).padding(.top,12)
+                    }
+                    ForEach(book.items.filter { $0.done == archive }) { note in
+                        VStack(alignment:.leading,spacing:8) {
+                            Text(note.text).textSelection(.enabled).fixedSize(horizontal:false,vertical:true)
+                            HStack {
+                                Text(note.date.formatted(.dateTime.month().day().hour().minute())).font(.caption).foregroundStyle(.secondary)
+                                Spacer()
+                                Button(book.isInbox ? "关联会话" : "移动") {pick(note)}
+                                Button("复制") { model.copy(note) }
+                                Button(archive ? "恢复" : "完成") {
+                                    model.update { b in
+                                        if let i = b.items.firstIndex(where:{$0.id == note.id}) { b.items[i].done.toggle() }
+                                    }
+                                }
+                                Button { deleting = note.id } label: { Image(systemName:"trash") }.help("删除")
+                            }.controlSize(.small)
+                        }.padding(11).frame(maxWidth:.infinity,alignment:.leading)
+                         .background(.quaternary.opacity(0.55),in:RoundedRectangle(cornerRadius:10))
+                    }
+                }
+            }
             if !model.problem.isEmpty { Text(model.problem).foregroundStyle(.red) }
             Text(model.info.isEmpty ? "仅存本机  ·  不排队，不自动发送" : model.info)
-                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
-        }.padding(20).frame(width:420,height:540)
-        .onChange(of:model.focus) { _ in archive = false; typing = model.current != nil }
+                .font(.caption).foregroundStyle(.secondary).lineLimit(2)
+        }.padding(18).frame(width:450,height:540)
+        .onAppear {typing = true}
+        .onChange(of:model.focus) { _ in archive = false; typing = true }
+        .sheet(isPresented:$picking) { PickerPanel(model:model,moving:moving,dismiss:{picking=false}) }
         .alert("永久删除这条灵感？",isPresented: Binding(get:{deleting != nil},set:{if !$0 { deleting=nil }}),presenting: deleting) { id in
             Button("删除",role:.destructive) { model.update { $0.items.removeAll { $0.id == id } } }
             Button("取消",role:.cancel) {}
         }
     }
 }
-class KeyPanel: NSPanel { override var canBecomeKey: Bool { true } }
+
 final class Agent: NSObject, NSApplicationDelegate {
     let shelf = Shelf()
-    var item: NSStatusItem!
-    var panel: KeyPanel!
-    var hotkey: EventHotKeyRef?
-    func applicationDidFinishLaunching(_ notification: Notification) {
+    var item:NSStatusItem!
+    var window:NSWindow!
+    var hotkey:EventHotKeyRef?
+    func applicationDidFinishLaunching(_ notification:Notification) {
+        let menu = NSMenu()
+        let appMenu = NSMenu()
+        menu.addItem(withTitle:"",action:nil,keyEquivalent:"").submenu = appMenu
+        appMenu.addItem(withTitle:"隐藏灵感架",action:#selector(NSApplication.hide(_:)),keyEquivalent:"h")
+        appMenu.addItem(withTitle:"退出灵感架",action:#selector(NSApplication.terminate(_:)),keyEquivalent:"q")
+        let edit = NSMenu(title:"编辑")
+        menu.addItem(withTitle:"",action:nil,keyEquivalent:"").submenu = edit
+        for (name,key,selector) in [("撤销","z","undo:"),("剪切","x","cut:"),("复制","c","copy:"),("粘贴","v","paste:"),("全选","a","selectAll:")] {
+            edit.addItem(withTitle:name,action:NSSelectorFromString(selector),keyEquivalent:key)
+        }
+        let winMenu = NSMenu(title:"窗口")
+        menu.addItem(withTitle:"",action:nil,keyEquivalent:"").submenu = winMenu
+        winMenu.addItem(withTitle:"关闭窗口",action:#selector(NSWindow.performClose(_:)),keyEquivalent:"w")
+        winMenu.addItem(withTitle:"显示灵感架",action:#selector(present),keyEquivalent:"1").target=self
+        NSApp.mainMenu = menu
+        let icon = NSImage(size:NSSize(width:256,height:256),flipped:false) { rect in
+            NSColor(calibratedRed:0.11,green:0.15,blue:0.24,alpha:1).setFill()
+            NSBezierPath(roundedRect:rect.insetBy(dx:14,dy:14),xRadius:52,yRadius:52).fill()
+            if let lamp = NSImage(systemSymbolName:"lightbulb.fill",accessibilityDescription:"灵感架")?.withSymbolConfiguration(.init(paletteColors:[.systemYellow])) {
+                lamp.draw(in:NSRect(x:67,y:48,width:122,height:160))
+            }
+            return true
+        }
+        NSApp.applicationIconImage=icon
         item = NSStatusBar.system.statusItem(withLength:NSStatusItem.variableLength)
-        item.button?.image = NSImage(systemSymbolName:"lightbulb",accessibilityDescription:"灵感架")
+        item.button?.image = NSImage(systemSymbolName:"lightbulb.fill",accessibilityDescription:"灵感架")
         item.button?.imagePosition = .imageLeading
+        item.button?.toolTip = "灵感架  ⌃⌥L"
         item.button?.target = self
-        item.button?.action = #selector(showList)
-        shelf.counter = { [weak self] count in self?.item.button?.title = count > 0 ? " \(count)" : "" }
-        shelf.counter(shelf.all.reduce(0){ $0+$1.count })
-        panel = KeyPanel(contentRect:NSMakeRect(0,0,420,540),styleMask:[.titled,.fullSizeContentView],backing:.buffered,defer:false)
-        panel.titleVisibility = .hidden
-        panel.titlebarAppearsTransparent = true
-        panel.isMovableByWindowBackground = true
-        panel.isFloatingPanel = true
-        panel.hidesOnDeactivate = true
-        panel.collectionBehavior = [.moveToActiveSpace,.fullScreenAuxiliary]
-        panel.contentView = NSHostingView(rootView:Panel(model:shelf,close:{ [weak self] in self?.panel.orderOut(nil); NSApp.hide(nil) }))
-        panel.center()
-        var event = EventTypeSpec(eventClass:OSType(kEventClassKeyboard),eventKind:UInt32(kEventHotKeyPressed))
+        item.button?.action = #selector(present)
+        shelf.counter = { [weak self] count in
+            self?.item.button?.title = count > 0 ? " \(count)" : ""
+            NSApp.dockTile.badgeLabel = count > 0 ? String(count) : nil
+        }
+        shelf.counter(shelf.all.reduce(0){$0+$1.count})
+        window = NSWindow(contentRect:NSMakeRect(0,0,450,540),styleMask:[.titled,.closable,.miniaturizable],backing:.buffered,defer:false)
+        window.title="IdeaShelf · 灵感架"
+        window.isReleasedWhenClosed=false
+        window.collectionBehavior = [.moveToActiveSpace,.fullScreenAuxiliary]
+        window.contentView = NSHostingView(rootView:Panel(model:shelf,close:{[weak self] in self?.window.orderOut(nil)}))
+        window.center()
+        var ev = EventTypeSpec(eventClass:OSType(kEventClassKeyboard),eventKind:UInt32(kEventHotKeyPressed))
         InstallEventHandler(GetApplicationEventTarget(), { _,_,_ in
-            DispatchQueue.main.async { agent.present(capture:true) }
+            DispatchQueue.main.async { agent.present() }
             return noErr
-        },1,&event,nil,nil)
+        },1,&ev,nil,nil)
         let status = RegisterEventHotKey(UInt32(kVK_ANSI_L),UInt32(controlKey | optionKey),EventHotKeyID(signature:0x49534846,id:1),GetApplicationEventTarget(),0,&hotkey)
-        showList()
-        if status != noErr { shelf.info = "⌃⌥L 已被占用。请点菜单栏灯泡，再点读取会话链接。" }
+        present()
+        if status != noErr {shelf.info="快捷键已被占用。可点击 Dock 中的灵感架图标打开窗口。"}
     }
-    @objc func showList() { present(capture:false) }
-    func present(capture:Bool) {
+    @objc func present() {
+        guard let window else {return}
+        NSApp.unhide(nil)
         NSApp.activate(ignoringOtherApps:true)
-        panel.makeKeyAndOrderFront(nil)
-        if capture { shelf.capture() } else { shelf.select(nil) }
+        if window.isMiniaturized {window.deminiaturize(nil)}
+        window.makeKeyAndOrderFront(nil)
+        shelf.focus += 1
+    }
+    func applicationShouldHandleReopen(_ sender:NSApplication,hasVisibleWindows flag:Bool)->Bool {
+        present()
+        return true
     }
 }
-let agent = Agent()
-let app = NSApplication.shared
-app.setActivationPolicy(.accessory)
-app.delegate = agent
+let agent=Agent()
+let app=NSApplication.shared
+app.setActivationPolicy(.regular)
+app.delegate=agent
 app.run()

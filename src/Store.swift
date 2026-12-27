@@ -14,7 +14,9 @@ struct Book: Identifiable, Codable {
     var muted = false
     var updated = Date()
     var count: Int { items.filter { !$0.done }.count }
-    var title: String { name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "会话 " + id.suffix(8) : name }
+    static let inbox = "ideashelf-local-inbox"
+    var isInbox: Bool { id == Book.inbox }
+    var title: String { if isInbox { return "收件箱" }; return  name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "未命名会话" : name }
     var link: URL { URL(string: "codex://threads/" + id)! }
     static func parse(_ raw: String) -> String? {
         let str = raw.trimmingCharacters(in: .whitespacesAndNewlines)

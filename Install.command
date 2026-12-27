@@ -17,7 +17,7 @@ stage="$(mktemp -d "$TMPDIR/IdeaShelf.XXXXXXXX")"
 trap 'rm -rf "$stage"' EXIT
 bundle="$stage/IdeaShelf.app/Contents"
 mkdir -p "$bundle/MacOS"
-swiftc -module-cache-path "$stage/modules" -target "$(uname -m)-apple-macosx13.0" src/Store.swift src/main.swift -o "$bundle/MacOS/IdeaShelf"
+swiftc -module-cache-path "$stage/modules" -target "$(uname -m)-apple-macosx13.0" src/Store.swift src/Conversations.swift src/Shelf.swift src/main.swift -o "$bundle/MacOS/IdeaShelf"
 cp src/Info.plist "$bundle/Info.plist"
 /usr/bin/codesign --force --sign - "$stage/IdeaShelf.app"
 mkdir -p "$base/Threads" "$HOME/Applications" "$market"
@@ -27,5 +27,5 @@ echo '注册本地插件…'
 "$cx" plugin marketplace add "$market"
 "$cx" plugin add idea-shelf@idea-shelf-local
 echo '已安装。请在 ChatGPT 的 Settings → Hooks 核对并信任灵感架的 Stop 脚本。'
-echo '在本地 Codex 会话中按 ⌘⌥L，再按 ⌃⌥L。'
+echo '点击 Dock 中的灵感架或按 ⌃⌥L 开始记录。'
 if [[ "${1:-}" != "--no-open" ]]; then open "$app"; fi
