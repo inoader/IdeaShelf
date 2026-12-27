@@ -9,3 +9,11 @@ __pycache__/
 .env.*
 
 LocalBookmark.json
+
+# Local MCP development and private deployment state
+/remote/.wrangler/
+/remote/.openai/
+/remote/.dev.vars*
+/remote/.sites-runtime/
+/remote/node_modules/
+/remote/dist/

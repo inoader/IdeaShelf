@@ -6,6 +6,12 @@ Save an idea in the chat where you will need it. Your current task keeps running
 
 Suppose Codex is running benchmarks. You want to compare mobile latency later, once you have investigated an outlier. Open **灵感架 · IdeaShelf** in that chat’s side panel, type your question, and click **Save** or press **⌘ Return**. Come back after as many turns as you need. Saving never sends a message or queues a turn.
 
+## Remote MCP for Codex and Work
+
+**Work desktop limitation (3.1.0)** — In our test the plugin linked the current conversation, but IdeaShelf was missing from the side panel’s **Open → Customize** list. Ask “Open IdeaShelf” before starting a long task and keep the returned private link open in a tab. Opening through chat uses a turn. Saving in the editor sends no prompt.
+
+The [remote edition](remote/README.md) runs in your own private ChatGPT Site. Use its generated plugin to open IdeaShelf. The same account can reopen a saved shelf by its private link even if two hosts use different chat identifiers. Cloud storage is separate from the local edition below.
+
 ## Install on Mac
 
 Use a local Codex desktop client that supports [MCP Apps thread entrypoints](https://developers.openai.com/plugins/build/extensions), local plugins, and Python 3.9+ at `/usr/bin/python3`. The CLI can register the plugin, but the panel needs a compatible graphical client. Web and cloud sessions may lack this entrypoint.
