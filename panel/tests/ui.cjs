@@ -15,7 +15,7 @@ function invoke(method,parameters) {
   if(out.error)throw Error(out.error.message);
   return out.result
 }
-function open(threadId,locale,support=true) {
+function open(threadId,locale,support=true,viaModel=false) {
   const sent=[],errors=[];
   const receive=p=>invoke('tools/call',{...p,_meta:{threadId}});
   const html=invoke('resources/read',{uri:invoke('resources/list',{}).resources[0].uri}).contents[0].text;
@@ -27,7 +27,7 @@ function open(threadId,locale,support=true) {
       const m=structuredClone(raw);sent.push(m);
       queueMicrotask(()=>{
         if(m.method==='ui/initialize')answer(m,{hostContext:{locale,theme:'dark'},hostCapabilities:support?{experimental:{'openai/message':{}},message:{text:{}}}:{}});
-        if(m.method==='ui/notifications/initialized')fire({method:'ui/notifications/tool-result',params:receive({name:'open_ideas',arguments:{}})});
+        if(m.method==='ui/notifications/initialized')fire({method:'ui/notifications/tool-result',params:receive({name:viaModel?'show_ideashelf':'open_ideas',arguments:{}})});
         if(m.method==='tools/call')answer(m,receive(m.params));
         if(m.method==='ui/message')answer(m,{});
       })
@@ -55,8 +55,8 @@ function open(threadId,locale,support=true) {
  assert.deepEqual(msg[0].params._meta['openai/message'],{target:'active',send:false});
  assert.equal(msg[0].params.content[0].text,'中文想法 <b>literal</b>');
  a.close();
- const a2=open('thread-alpha','zh-CN'),b=open('thread-beta','en-US',false);
- await tick();assert.equal(a2.$('draft').value,'pending draft');assert.equal(a2.$('pending').textContent,'Pending 1');
+ const a2=open('thread-alpha','zh-CN',true,true),b=open('thread-beta','en-US',false);
+ await tick();assert.equal(a2.doc.title,'💡 IdeaShelf · 1');assert.equal(a2.$('draft').value,'pending draft');assert.equal(a2.$('pending').textContent,'Pending 1');
  assert.equal(b.$('draft').value,'');assert.equal(b.$('pending').textContent,'Pending 0');
  b.input('Second');b.click('Save');await tick();assert(!b.$('list').textContent.includes('Add to draft'));
  a2.click('Edit');a2.input('edited',a2.doc.querySelector('.edit textarea'));a2.click('中文');

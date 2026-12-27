@@ -21,7 +21,7 @@ PY
 /bin/zsh ./Install.command
 "$cx" plugin list --marketplace ideashelf-panels --json | /usr/bin/python3 -I -c '
 import json,sys
-if not any(p["pluginId"]=="ideashelf-panel@ideashelf-panels" and p["enabled"] and p["version"]=="2.0.0" for p in json.load(sys.stdin)["installed"]):
+if not any(p["pluginId"]=="ideashelf-panel@ideashelf-panels" and p["enabled"] and p["version"]=="2.0.1" for p in json.load(sys.stdin)["installed"]):
     sys.exit("Panel unavailable. Legacy app kept.")'
 backup="$base/Backups/$(date +%Y%m%d-%H%M%S)-panel"
 mkdir -p "$base/Backups"

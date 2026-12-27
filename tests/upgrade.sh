@@ -11,5 +11,5 @@ echo 'test' > "$dir/Threads/retained.txt"
 ./panel/Replace-Mac.command --test > /dev/null
 [[ ! -e "$HOME/Applications/IdeaShelf.app" && -e "$dir/PanelMarketplace" && ! -e "$dir/Marketplace" ]]
 [[ "$(cat "$dir/Threads/retained.txt")" == test ]]
-[[ -f "$CODEX_HOME/plugins/cache/ideashelf-panels/ideashelf-panel/2.0.0/server.py" ]]
+[[ -f "$CODEX_HOME/plugins/cache/ideashelf-panels/ideashelf-panel/2.0.1/server.py" ]]
 echo 'PASS  Legacy removal, backup, record retention, panel registration'

@@ -34,6 +34,8 @@ def check(home, server):
     first = call(thread)
     assert first['imported'] and first['state']['draft'] == old['draft']
     assert first['state']['items'][0]['time'] == 978307201000
+    assert call({'thread_id':tid})['state']==first['state']
+    assert call({'thread_id':tid,'threadId':str(uuid.uuid4())})['mode']=='temporary'
     assert not call(thread)['imported']
     assert '1 条待讨论' in request(event, '--stop')['systemMessage']
     change = {key: first[key] for key in ('state', 'scope', 'revision')}

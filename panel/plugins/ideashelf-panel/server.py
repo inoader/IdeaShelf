@@ -11,17 +11,20 @@ from contextlib import closing
 
 BASE = Path.home() / "Library/Application Support/IdeaShelf"
 DB = BASE / "Panel" / "notes.sqlite3"
-RESOURCE = "ui://ideashelf/panel-v2.html"
+RESOURCE = "ui://ideashelf/panel-v2-0-1.html"
 MIME = "text/html;profile=mcp-app"
 TITLE = "灵感架 · IdeaShelf"
 STATE = {"draft": "", "items": [], "muted": False}
 ENTRY = [{"type": "thread"}]
-VERSION = "2.0.0"
+ICON = {"src": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiI+PGNpcmNsZSBjeD0iMTYiIGN5PSIxNiIgcj0iMTUiIGZpbGw9IiNmZmNkNDYiLz48cGF0aCBmaWxsPSIjMzAyMzEyIiBkPSJNMTIgMjFjMC00LTQtNC00LTEwYTggOCAwIDEgMSAxNiAwYzAgNi00IDYtNCAxMHpNMTIgMjNoOHYyaC04em0yIDRoNHYxaC00eiIvPjxwYXRoIHN0cm9rZT0iI2ZmY2Q0NiIgc3Ryb2tlLXdpZHRoPSIyIiBmaWxsPSJub25lIiBkPSJtMTIgMTEgNCA0IDQtNG0tNCA0djYiLz48L3N2Zz4=", "mimeType": "image/svg+xml"}
+VERSION = "2.0.1"
 META = "ideashelf/panel"
 
 
 def scope(meta):
-    tid = meta.get("threadId")
+    tid = meta.get("threadId") or meta.get("thread_id")
+    if meta.get("thread_id") and tid != meta["thread_id"]:
+        return None
     if isinstance(tid, str) and re.fullmatch("[0-9a-zA-Z_-]{6,128}", tid):
         return "thread:" + tid
     session = meta.get("openai/session")
@@ -139,13 +142,20 @@ def remind(event):
 
 
 def tool(name, title, props, launch=False):
-    ui = {"visibility": ["app"]}
+    shell = name == "show_ideashelf"
+    ui = {"visibility": ["model"] if shell else ["app"]}
     meta = {"ui": ui}
     if launch:
         ui.update(resourceUri=RESOURCE, entrypoints=ENTRY)
         meta["openai/ui"] = {"entrypoints": ENTRY}
         meta["openai/outputTemplate"] = RESOURCE
-    return {"name": name, "title": title, "description": title,
+    if shell:
+        ui["resourceUri"] = RESOURCE
+        meta["openai/outputTemplate"] = RESOURCE
+    description = ("Open the IdeaShelf panel when the user explicitly asks to open IdeaShelf or 灵感架. "
+                   "This only opens the editor. It cannot read, save, or send ideas." if shell else title)
+    return {"name": name, "title": title, "description": description,
+            **({"icons": [ICON]} if shell or launch else {}),
             "inputSchema": {"type": "object", "properties": props,
                             "additionalProperties": False, "required": list(props)},
             "annotations": {"readOnlyHint": name != "save_ideas", "openWorldHint": False,
@@ -153,6 +163,7 @@ def tool(name, title, props, launch=False):
 
 
 TOOLS = [tool("open_ideas", TITLE, {}, True),
+         tool("show_ideashelf", "打开灵感架 · Open IdeaShelf", {}),
          tool("load_ideas", "Refresh ideas · 刷新当前会话的灵感", {}),
          tool("save_ideas", "Save ideas locally · 保存本机当前会话的灵感",
               {"scope": {"type": "string"}, "revision": {"type": "integer"}, "state": {"type": "object"}})]
@@ -181,6 +192,10 @@ def handle(method, params):
             "openai/ui": {"preferredDisplayMode": "fullscreen","availableDisplayModes": ["fullscreen"]}}}]}
     if method == "tools/call":
         name, args = params["name"], params.get("arguments", {})
+        if name == "show_ideashelf" and args == {}:
+            # The model only invokes an empty shell. Once mounted, the UI
+            # requests its own data through the app-only load_ideas tool.
+            return {"content": [], "structuredContent": {"panel": "IdeaShelf"}}
         key = scope(params.get("_meta") or {})
         if name in ("open_ideas","load_ideas") and not args:
             return access(key)

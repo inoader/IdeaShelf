@@ -10,10 +10,8 @@ Suppose Codex is running benchmarks. You want to compare mobile latency later, o
 
 Use a local Codex desktop client that supports [MCP Apps thread entrypoints](https://developers.openai.com/plugins/build/extensions), local plugins, and Python 3.9+ at `/usr/bin/python3`. The CLI can register the plugin, but the panel needs a compatible graphical client. Web and cloud sessions may lack this entrypoint.
 
-1. Extract the complete folder, including hidden files. Review and run **one** installer from the project root.
-   - Fresh install or keep 1.x alongside the panel — `/bin/zsh ./Install.command`
-   - Replace the standalone 1.0.0 or 1.1.0 app — `/bin/zsh ./panel/Replace-Mac.command`. This requires Swift and ChatGPT in Applications. It checks the panel registration, backs up the old app and marketplace, removes the old plugin and moves the app to Trash. It preserves notes.
-2. Open a local chat. In its side panel, open a new tab and choose **灵感架 · IdeaShelf**. Reopen the chat or restart the desktop client if it was running during setup. The panel has no Dock icon.
+1. Extract the entire folder including hidden files, review the installer and run `Install.command` from the root. This installs only a local Codex plugin. An unmodified 2.0.0 installation is backed up on upgrade. Existing notes stay in place.
+2. In a compatible local chat, open **灵感架 · IdeaShelf** from the conversation tools and leave its lightbulb tab open. If needed, ask Codex to “Open IdeaShelf” during an idle turn. This requests the `show_ideashelf` tool and uses one turn. Subsequent saves use no turns. The host controls tab placement and pinning. Neither entry is guaranteed in chats that cannot load local plugins.
 3. For an optional count after each turn, review the `ideashelf-panel` **Stop** command and its Python script in **Settings → Hooks** before trusting it. You can mute reminders per chat. The panel works without hook trust.
 
 ## Use the panel
@@ -25,9 +23,9 @@ Use a local Codex desktop client that supports [MCP Apps thread entrypoints](htt
 
 ## Storage and privacy
 
-The local plugin stores plain text in SQLite under `~/Library/Application Support/IdeaShelf/Panel/notes.sqlite3`. It uses host metadata to identify a chat and does not read chat history or call an external service. Only the panel can invoke its tools. The optional reminder shows the pending count without note text.
+The local plugin stores plain text in SQLite under `~/Library/Application Support/IdeaShelf/Panel/notes.sqlite3`. It uses host metadata to identify a chat and does not read chat history or call an external service. The model can request the empty editor shell. Only the panel can invoke the tools for reading and saving notes. Browser fallback notes are separate. The optional reminder shows the pending count without note text.
 
-When a matching chat first opens, the panel copies valid 1.x notes and its draft from `Threads/`. It preserves the originals and leaves unassigned inbox notes alone. Backups from replacement live under `Backups/` in the same IdeaShelf directory.
+When a matching chat first opens, the panel copies valid 1.x notes and its draft from `Threads/`. It preserves the originals and leaves unassigned inbox notes alone. Plugin source backups live under `Backups/` in the same IdeaShelf directory.
 
 **Anonymous session** uses a host session key that may change. It cannot match legacy records or trigger reminders. **Temporary notes** means the host supplied no usable identifier. Copy the text before closing.
 

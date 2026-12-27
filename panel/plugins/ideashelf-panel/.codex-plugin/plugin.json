@@ -1,6 +1,6 @@
 {
   "name": "ideashelf-panel",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "description": "Save ideas in this Codex chat without sending them. 在当前会话暂存灵感，不自动发送。",
   "mcpServers": "./.mcp.json",
   "hooks": "./hooks/hooks.json",

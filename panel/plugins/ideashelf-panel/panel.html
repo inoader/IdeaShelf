@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>灵感架 · IdeaShelf</title>
+<title>💡 灵感架 · IdeaShelf</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiI+PGNpcmNsZSBjeD0iMTYiIGN5PSIxNiIgcj0iMTUiIGZpbGw9IiNmZmNkNDYiLz48cGF0aCBmaWxsPSIjMzAyMzEyIiBkPSJNMTIgMjFjMC00LTQtNC00LTEwYTggOCAwIDEgMSAxNiAwYzAgNi00IDYtNCAxMHpNMTIgMjNoOHYyaC04em0yIDRoNHYxaC00eiIvPjxwYXRoIHN0cm9rZT0iI2ZmY2Q0NiIgc3Ryb2tlLXdpZHRoPSIyIiBmaWxsPSJub25lIiBkPSJtMTIgMTEgNCA0IDQtNG0tNCA0djYiLz48L3N2Zz4=">
 <style>
 :root{color-scheme:light;--paper:#fff;--ink:#222521;--gray:#68716c;--line:#e4e7e3;--soft:#f5f7f5;--green:#186750;--mint:#e5f4ea;--btn:#195d4b;--warn:#9d441e;--amber:#fff2d2;--lamp:#985a0b}
 :root[data-theme=dark]{color-scheme:dark;--paper:#202220;--ink:#f4f5f2;--gray:#b3bcb5;--line:#404640;--soft:#2c302d;--green:#8edcbf;--mint:#213d32;--btn:#266f57;--warn:#ffba8a;--amber:#453416;--lamp:#ffd079}
@@ -106,7 +107,7 @@ let languageChosen=false;
 function t(zh){return language==='en'?(english[zh]??zh):zh}
 function localize(){
   document.documentElement.lang=language==='zh'?'zh-CN':'en';
-  document.title=t('灵感架');
+  document.title='💡 '+t('灵感架');
   $('lang').textContent=language==='zh'?'EN':'中文';
   for(const [id,text] of Object.entries({title:'灵感架',hint:'⌘ ↵ 暂存 · 不会发送',add:'暂存',retry:'重试保存',backup:'复制未保存内容',discard:'重新载入',reload:'刷新'}))$(id).textContent=t(text);
   $('mute').title=t('仅在 Codex 已信任本地 Stop 脚本时生效');
@@ -210,7 +211,7 @@ function button(label,action,css=''){
 function el(tag,text,css=''){const n=document.createElement(tag);n.textContent=text;n.className=css;return n}
 async function copy(text) {
   try {await navigator.clipboard.writeText(text);$('manual').hidden=true;tell(t('已复制，随时可以粘贴'))}
-  catch {const t=$('manual');t.hidden=false;t.value=text;t.focus();t.select();tell(t('请按 ⌘C 手动复制。'))}
+  catch {const box=$('manual');box.hidden=false;box.value=text;box.focus();box.select();tell(t('请按 ⌘C 手动复制。'))}
 }
 function canDraft(){return !!(caps.experimental?.['openai/message'] && caps.message?.text)}
 async function toDraft(text,event) {
@@ -226,6 +227,7 @@ async function toDraft(text,event) {
 function render(){
   const list=$('list');list.replaceChildren();
   const pending=state.items.filter(i=>!i.done).length;
+  document.title='💡 '+t('灵感架')+(pending?' · '+pending:'');
   $('pending').textContent=t('待讨论 ')+pending;$('done').textContent=t('已完成 ')+(state.items.length-pending);
   $('pending').setAttribute('aria-pressed',!archived);$('done').setAttribute('aria-pressed',archived);
   $('mute').textContent=state.muted?t('提醒已关'):t('回合提醒已开');$('mute').setAttribute('aria-pressed',!state.muted);
@@ -282,7 +284,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)flush()});
 window.addEventListener('pagehide',()=>flush());
 (async()=>{
   try{
-    const r=await rpc('ui/initialize',{appInfo:{name:'IdeaShelf',version:'2.0.0'},appCapabilities:{availableDisplayModes:['fullscreen','inline']},protocolVersion:'2026-01-26'});
+    const r=await rpc('ui/initialize',{appInfo:{name:'IdeaShelf',version:'2.0.1'},appCapabilities:{availableDisplayModes:['fullscreen','inline']},protocolVersion:'2026-01-26'});
     caps=r.hostCapabilities||{};theme(r.hostContext);
     if(!languageChosen && r.hostContext?.locale)language=r.hostContext.locale.toLowerCase().startsWith('zh')?'zh':'en';
     localize();
